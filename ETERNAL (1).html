@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ETERNAL</title>
+  <style>
+    :root {
+      --bg-void: #020205;
+      --bg-midnight: #070611;
+      --gold: #f5d380;
+      --gold-deep: #c99d4b;
+      --champagne: #f6ebd4;
+      --rose: #f2bccb;
+      --silver: #e8edf5;
+      --ivory: #fffcf5;
+      --serif: "Didot", "Bodoni MT", "Palatino Linotype", "Book Antiqua", "Cormorant Garamond", Georgia, serif;
+      --sans: "Optima", "Avenir Next", "Helvetica Neue", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--ivory);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Cinematic viewport container */
+    .stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background:
+        radial-gradient(ellipse 70% 60% at 50% 48%, rgba(28, 22, 42, 0.55) 0%, rgba(7, 6, 17, 0.92) 55%, #020205 100%);
+      overflow: hidden;
+    }
+
+    /* Subtle film vignette & atmospheric depth */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+      background:
+        radial-gradient(circle at 50% 46%, transparent 38%, rgba(2, 2, 5, 0.45) 75%, rgba(1, 1, 3, 0.92) 100%);
+    }
+
+    /* Soft ambient bloom layer controlled via JS opacity */
+    .ambient-bloom {
+      position: fixed;
+      left: 50%;
+      top: 48%;
+      width: min(85vw, 760px);
+      height: min(85vw, 760px);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      background:
+        radial-gradient(circle,
+          rgba(255, 240, 205, 0.22) 0%,
+          rgba(245, 211, 128, 0.11) 24%,
+          rgba(242, 188, 203, 0.06) 46%,
+          rgba(0, 0, 0, 0) 72%);
+      filter: blur(28px);
+      transition: transform 0.6s ease-out;
+      will-change: opacity, transform;
+    }
+
+    /* Fullscreen canvas for particles, orbits, heart, 3D ring, flashes */
+    #sceneCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      display: block;
+      z-index: 2;
+    }
+
+    /* Elegant transformation flash overlay */
+    .flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      background:
+        radial-gradient(circle at 50% 48%,
+          rgba(255, 253, 245, 0.98) 0%,
+          rgba(248, 224, 168, 0.72) 22%,
+          rgba(242, 196, 208, 0.26) 48%,
+          rgba(10, 8, 18, 0) 80%);
+      mix-blend-mode: screen;
+      will-change: opacity;
+    }
+
+    /* Minimal luxury controls */
+    .controls {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top, 18px));
+      right: max(18px, env(safe-area-inset-right, 18px));
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ctrl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(246, 235, 212, 0.2);
+      background: rgba(12, 10, 22, 0.42);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(246, 235, 212, 0.82);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition:
+        border-color 0.35s ease,
+        background 0.35s ease,
+        color 0.35s ease,
+        transform 0.25s ease,
+        box-shadow 0.35s ease;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ctrl-btn:hover {
+      border-color: rgba(245, 211, 128, 0.65);
+      background: rgba(26, 20, 38, 0.62);
+      color: #fffaf0;
+      box-shadow: 0 0 22px rgba(245, 211, 128, 0.22);
+      transform: translateY(-1px);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.94);
+    }
+
+    .ctrl-btn.active {
+      border-color: rgba(245, 211, 128, 0.72);
+      color: var(--gold);
+      box-shadow: 0 0 20px rgba(245, 211, 128, 0.28);
+    }
+
+    .ctrl-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Subtle tooltip on desktop */
+    .ctrl-btn::after {
+      content: attr(data-label);
+      position: absolute;
+      top: 48px;
+      right: 0;
+      white-space: nowrap;
+      font-size: 0.65rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(246, 235, 212, 0.72);
+      background: rgba(8, 7, 16, 0.78);
+      border: 1px solid rgba(246, 235, 212, 0.14);
+      padding: 4px 9px;
+      border-radius: 999px;
+      opacity: 0;
+      transform: translateY(-4px);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    @media (hover: hover) {
+      .ctrl-btn:hover::after {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Soft sound-wave pulse when music is playing */
+    .ctrl-btn.playing {
+      animation: softPulse 2.6s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% {
+        box-shadow: 0 0 14px rgba(245, 211, 128, 0.18);
+      }
+      50% {
+        box-shadow: 0 0 26px rgba(245, 211, 128, 0.42);
+      }
+    }
+
+    /* Proposal Typography Overlay (Scene 5) */
+    .proposal-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 0 6vw clamp(54px, 11vh, 112px);
+      text-align: center;
+    }
+
+    .ornament {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: min(260px, 60vw);
+      margin-bottom: clamp(14px, 2.2vh, 22px);
+      opacity: 0;
+      transform: translateY(10px) scaleX(0.6);
+      transition: opacity 1.8s ease, transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ornament.visible {
+      opacity: 1;
+      transform: translateY(0) scaleX(1);
+    }
+
+    .ornament-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(245, 211, 128, 0.65), transparent);
+    }
+
+    .ornament-gem {
+      width: 6px;
+      height: 6px;
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #fffdf7 0%, var(--gold) 100%);
+      box-shadow: 0 0 12px rgba(245, 211, 128, 0.9), 0 0 22px rgba(255, 255, 255, 0.55);
+    }
+
+    .headline {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(2rem, 6.2vw, 4.35rem);
+      line-height: 1.16;
+      letter-spacing: 0.045em;
+      color: var(--ivory);
+      min-height: 1.2em;
+      margin-bottom: clamp(10px, 1.8vh, 18px);
+      text-shadow:
+        0 0 22px rgba(245, 211, 128, 0.35),
+        0 4px 28px rgba(0, 0, 0, 0.72);
+    }
+
+    .subline {
+      font-family: var(--sans);
+      font-weight: 300;
+      font-size: clamp(0.95rem, 2.2vw, 1.32rem);
+      line-height: 1.5;
+      letter-spacing: 0.22em;
+      padding-left: 0.22em;
+      text-transform: uppercase;
+      color: rgba(246, 235, 212, 0.88);
+      min-height: 1.5em;
+      text-shadow:
+        0 0 16px rgba(242, 188, 203, 0.3),
+        0 2px 18px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Individual letter glow reveal */
+    .char {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(14px) scale(0.96);
+      filter: blur(6px);
+      transition:
+        opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 1.05s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.95s ease,
+        text-shadow 1.2s ease;
+    }
+
+    .char.space {
+      width: 0.32em;
+    }
+
+    .char.reveal {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+      animation: letterGlow 3.8s ease-in-out infinite;
+    }
+
+    .char.sub-reveal {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+      animation: subLetterGlow 4.6s ease-in-out infinite;
+    }
+
+    @keyframes letterGlow {
+      0%, 100% {
+        text-shadow:
+          0 0 14px rgba(245, 211, 128, 0.32),
+          0 0 32px rgba(255, 244, 214, 0.14),
+          0 4px 26px rgba(0, 0, 0, 0.78);
+      }
+      50% {
+        text-shadow:
+          0 0 22px rgba(255, 232, 178, 0.68),
+          0 0 44px rgba(245, 211, 128, 0.32),
+          0 0 68px rgba(242, 188, 203, 0.18),
+          0 4px 26px rgba(0, 0, 0, 0.78);
+      }
+    }
+
+    @keyframes subLetterGlow {
+      0%, 100% {
+        text-shadow:
+          0 0 10px rgba(246, 235, 212, 0.24),
+          0 2px 18px rgba(0, 0, 0, 0.82);
+      }
+      50% {
+        text-shadow:
+          0 0 18px rgba(242, 188, 203, 0.48),
+          0 0 30px rgba(245, 211, 128, 0.22),
+          0 2px 18px rgba(0, 0, 0, 0.82);
+      }
+    }
+
+    /* Hairline bottom progress bar */
+    .progress-track {
+      position: fixed;
+      left: 50%;
+      bottom: max(20px, env(safe-area-inset-bottom, 20px));
+      transform: translateX(-50%);
+      width: min(220px, 52vw);
+      height: 1.5px;
+      background: rgba(246, 235, 212, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+      z-index: 12;
+      transition: opacity 1.4s ease;
+    }
+
+    .progress-track.done {
+      opacity: 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(242, 188, 203, 0.65), var(--gold), #fffdf6);
+      box-shadow: 0 0 10px rgba(245, 211, 128, 0.65);
+      border-radius: 99px;
+      will-change: width;
+    }
+
+    /* Gentle floating shimmer on phones in landscape or very short viewports */
+    @media (max-height: 560px) {
+      .proposal-layer {
+        padding-bottom: 30px;
+      }
+      .headline {
+        font-size: clamp(1.6rem, 4.8vw, 2.8rem);
+      }
+      .subline {
+        font-size: clamp(0.75rem, 1.8vw, 1rem);
+      }
+      .ornament {
+        margin-bottom: 10px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .controls {
+        top: max(14px, env(safe-area-inset-top, 14px));
+        right: max(14px, env(safe-area-inset-right, 14px));
+        gap: 8px;
+      }
+      .ctrl-btn {
+        width: 38px;
+        height: 38px;
+      }
+      .headline {
+        letter-spacing: 0.03em;
+      }
+      .subline {
+        letter-spacing: 0.16em;
+        padding-left: 0.16em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" aria-label="Eternal marriage proposal animation">
+    <div class="ambient-bloom" id="ambientBloom"></div>
+    <canvas id="sceneCanvas"></canvas>
+    <div class="vignette"></div>
+    <div class="flash-overlay" id="flashOverlay"></div>
+
+    <div class="controls">
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="soundBtn"
+        aria-label="Toggle romantic background music"
+        aria-pressed="false"
+        data-label="Music Off"
+      >
+        <svg id="soundIconOff" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg id="soundIconOn" viewBox="0 0 24 24" aria-hidden="true" style="display:none;">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="replayBtn"
+        aria-label="Replay proposal animation"
+        data-label="Replay"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="proposal-layer" aria-live="polite">
+      <div class="ornament" id="ornament">
+        <span class="ornament-line"></span>
+        <span class="ornament-gem"></span>
+        <span class="ornament-line"></span>
+      </div>
+      <h1 class="headline" id="headline" aria-label="Will you marry me?"></h1>
+      <p class="subline" id="subline" aria-label="Forever starts with you."></p>
+    </div>
+
+    <div class="progress-track" id="progressTrack">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ---------------------------------------------------------------
+         DOM References
+      --------------------------------------------------------------- */
+      const canvas = document.getElementById("sceneCanvas");
+      const ctx = canvas.getContext("2d", { alpha: true });
+      const ambientBloom = document.getElementById("ambientBloom");
+      const flashOverlay = document.getElementById("flashOverlay");
+      const ornament = document.getElementById("ornament");
+      const headlineEl = document.getElementById("headline");
+      const sublineEl = document.getElementById("subline");
+      const progressTrack = document.getElementById("progressTrack");
+      const progressFill = document.getElementById("progressFill");
+      const soundBtn = document.getElementById("soundBtn");
+      const soundIconOff = document.getElementById("soundIconOff");
+      const soundIconOn = document.getElementById("soundIconOn");
+      const replayBtn = document.getElementById("replayBtn");
+
+      /* ---------------------------------------------------------------
+         Timeline Configuration (seconds)
+      --------------------------------------------------------------- */
+      const T = {
+        SCENE1_END: 4.2,       // Darkness & emerging stars/dust
+        SCENE2_END: 11.0,      // Magical spiral & circular orbits
+        SCENE3_END: 15.2,      // Convergence, circle & starlight flash
+        FLASH_PEAK: 14.1,      // Elegant peak flash moment
+        RING_REVEAL: 14.05,    // Engagement ring begins emerging
+        SCENE4_END: 20.6,      // Ring showcase & smooth dolly forward
+        HEART_START: 20.2,     // Golden particle heart coalesces
+        TEXT_MAIN_START: 21.6, // "Will you marry me?" letter-by-letter
+        TEXT_SUB_START: 24.4,  // "Forever starts with you." letter-by-letter
+        TOTAL_BAR: 26.8        // Progress bar completes
+      };
+
+      /* ---------------------------------------------------------------
+         Math & Easing Helpers
+      --------------------------------------------------------------- */
+      const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+      const easeInOutCubic = (t) => {
+        t = clamp(t, 0, 1);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
+      const easeOutQuart = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+      const easeInQuad = (t) => {
+        t = clamp(t, 0, 1);
+        return t * t;
+      };
+
+      function vecNormalize(v) {
+        const l = Math.hypot(v[0], v[1], v[2]) || 1;
+        return [v[0] / l, v[1] / l, v[2] / l];
+      }
+      function vecSub(a, b) {
+        return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      }
+      function vecAdd(a, b) {
+        return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+      }
+      function vecScale(a, s) {
+        return [a[0] * s, a[1] * s, a[2] * s];
+      }
+      function vecCross(a, b) {
+        return [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0]
+        ];
+      }
+      function vecDot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      }
+      function rotX(p, a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+      }
+      function rotY(p, a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+      }
+      function rotZ(p, a) {
+        const c = Math.cos(a), s = Math.sin(a);
+        return [p[0] * c - p[1] * s, p[0] * s + p[1] * c, p[2]];
+      }
+
+      /* ---------------------------------------------------------------
+         Viewport & Responsive Scaling
+      --------------------------------------------------------------- */
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let isMobile = width < 720;
+
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        isMobile = width < 720;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + "px";
+        canvas.style.height = height + "px";
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initBackgroundStars();
+        updateHeartTargets();
+      }
+      window.addEventListener("resize", resize);
+
+      /* Subtle interactive pointer parallax */
+      const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+      window.addEventListener("pointermove", (e) => {
+        pointer.tx = (e.clientX / Math.max(width, 1) - 0.5) * 2;
+        pointer.ty = (e.clientY / Math.max(height, 1) - 0.5) * 2;
+      }, { passive: true });
+      window.addEventListener("pointerleave", () => {
+        pointer.tx = 0;
+        pointer.ty = 0;
+      });
+
+      /* ---------------------------------------------------------------
+         Pre-rendered Soft Radial Glow Sprites (Huge Performance Boost)
+      --------------------------------------------------------------- */
+      const PALETTE = [
+        { name: "gold",      r: 248, g: 214, b: 128 },
+        { name: "champagne", r: 252, g: 238, b: 205 },
+        { name: "white",     r: 255, g: 253, b: 248 },
+        { name: "rose",      r: 244, g: 186, b: 204 },
+        { name: "silver",    r: 214, g: 226, b: 246 }
+      ];
+
+      const glowSprites = PALETTE.map((c) => {
+        const size = 64;
+        const off = document.createElement("canvas");
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext("2d");
+        const half = size / 2;
+        const grad = octx.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0.0, `rgba(255, 255, 255, 1)`);
+        grad.addColorStop(0.16, `rgba(${c.r}, ${c.g}, ${c.b}, 0.92)`);
+        grad.addColorStop(0.42, `rgba(${c.r}, ${c.g}, ${c.b}, 0.28)`);
+        grad.addColorStop(0.75, `rgba(${c.r}, ${c.g}, ${c.b}, 0.05)`);
+        grad.addColorStop(1.0, `rgba(${c.r}, ${c.g}, ${c.b}, 0)`);
+        octx.fillStyle = grad;
+        octx.fillRect(0, 0, size, size);
+        return off;
+      });
+
+      /* ---------------------------------------------------------------
+         Typography Letter-by-Letter Setup
+      --------------------------------------------------------------- */
+      const MAIN_TEXT = "Will you marry me?";
+      const SUB_TEXT = "Forever starts with you.";
+      let mainChars = [];
+      let subChars = [];
+      let textTriggered = false;
+      let subTriggered = false;
+      let ornamentTriggered = false;
+
+      function buildTypography() {
+        headlineEl.innerHTML = "";
+        sublineEl.innerHTML = "";
+        mainChars = [];
+        subChars = [];
+
+        for (let i = 0; i < MAIN_TEXT.length; i++) {
+          const ch = MAIN_TEXT[i];
+          const span = document.createElement("span");
+          span.className = "char" + (ch === " " ? " space" : "");
+          span.textContent = ch === " " ? "\u00A0" : ch;
+          span.style.animationDelay = (i * 0.14).toFixed(2) + "s";
+          headlineEl.appendChild(span);
+          mainChars.push(span);
+        }
+
+        for (let i = 0; i < SUB_TEXT.length; i++) {
+          const ch = SUB_TEXT[i];
+          const span = document.createElement("span");
+          span.className = "char" + (ch === " " ? " space" : "");
+          span.textContent = ch === " " ? "\u00A0" : ch;
+          span.style.animationDelay = (i * 0.11 + 0.3).toFixed(2) + "s";
+          sublineEl.appendChild(span);
+          subChars.push(span);
+        }
+      }
+
+      let revealTimers = [];
+      function clearRevealTimers() {
+        for (const id of revealTimers) clearTimeout(id);
+        revealTimers = [];
+      }
+
+      function triggerMainText() {
+        if (textTriggered) return;
+        textTriggered = true;
+        mainChars.forEach((span, idx) => {
+          const id = setTimeout(() => span.classList.add("reveal"), idx * 88);
+          revealTimers.push(id);
+        });
+      }
+
+      function triggerSubText() {
+        if (subTriggered) return;
+        subTriggered = true;
+        subChars.forEach((span, idx) => {
+          const id = setTimeout(() => span.classList.add("sub-reveal"), idx * 52);
+          revealTimers.push(id);
+        });
+      }
+
+      function resetTypography() {
+        clearRevealTimers();
+        textTriggered = false;
+        subTriggered = false;
+        ornamentTriggered = false;
+        ornament.classList.remove("visible");
+        mainChars.forEach((s) => s.classList.remove("reveal"));
+        subChars.forEach((s) => s.classList.remove("sub-reveal"));
+        progressTrack.classList.remove("done");
+        progressFill.style.width = "0%";
+      }
+
+      /* ---------------------------------------------------------------
+         Particle Systems
+      --------------------------------------------------------------- */
+      let bgStars = [];
+      let orbitParticles = [];
+      let burstParticles = [];
+      let heartParticles = [];
+      let floatingEmbers = [];
+      let shockwaves = [];
+      let burstFired = false;
+
+      function initBackgroundStars() {
+        const count = isMobile ? 75 : 135;
+        bgStars = [];
+        for (let i = 0; i < count; i++) {
+          bgStars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            size: Math.random() < 0.14 ? lerp(1.5, 2.7, Math.random()) : lerp(0.5, 1.5, Math.random()),
+            colorIdx: Math.random() < 0.45 ? 1 : Math.random() < 0.72 ? 2 : Math.random() < 0.9 ? 0 : 3,
+            twinkleSpeed: lerp(0.8, 2.8, Math.random()),
+            twinklePhase: Math.random() * Math.PI * 2,
+            driftX: lerp(-0.04, 0.04, Math.random()),
+            driftY: lerp(-0.06, -0.01, Math.random()),
+            delay: lerp(0.05, 3.6, Math.random()),
+            flare: Math.random() < 0.1
+          });
+        }
+      }
+
+      function initOrbitParticles() {
+        const count = isMobile ? 210 : 360;
+        orbitParticles = [];
+        const maxR = Math.min(width, height) * 0.56;
+
+        for (let i = 0; i < count; i++) {
+          // Spawn outside or deep edges so they drift in majestically during Scene 1
+          const edgeAngle = Math.random() * Math.PI * 2;
+          const spawnDist = lerp(Math.min(width, height) * 0.22, Math.hypot(width, height) * 0.62, Math.random());
+
+          const ringGroup = Math.random();
+          let orbitalR, tiltX, tiltZ, speed;
+
+          if (ringGroup < 0.38) {
+            // Hero sweeping spiral band
+            orbitalR = lerp(maxR * 0.34, maxR * 0.92, Math.pow(Math.random(), 0.75));
+            tiltX = lerp(0.45, 0.85, Math.random());
+            tiltZ = lerp(-0.32, 0.32, Math.random());
+            speed = lerp(0.55, 1.15, Math.random()) * (maxR * 0.55 / Math.max(orbitalR, 60));
+          } else if (ringGroup < 0.72) {
+            // Cross-tilted celestial ribbon
+            orbitalR = lerp(maxR * 0.42, maxR * 1.05, Math.random());
+            tiltX = lerp(-0.78, -0.35, Math.random());
+            tiltZ = lerp(0.2, 0.65, Math.random());
+            speed = lerp(0.35, 0.88, Math.random()) * (Math.random() < 0.22 ? -1 : 1);
+          } else {
+            // Inner luminous golden crown stream
+            orbitalR = lerp(maxR * 0.16, maxR * 0.46, Math.random());
+            tiltX = lerp(-0.22, 0.28, Math.random());
+            tiltZ = lerp(-0.2, 0.2, Math.random());
+            speed = lerp(0.95, 1.85, Math.random());
+          }
+
+          // Color distribution: gold, champagne, white, soft pink
+          const cr = Math.random();
+          const colorIdx = cr < 0.38 ? 0 : cr < 0.66 ? 1 : cr < 0.84 ? 2 : 3;
+
+          orbitParticles.push({
+            // Scene 1 start position
+            startX: Math.cos(edgeAngle) * spawnDist,
+            startY: Math.sin(edgeAngle) * spawnDist,
+            startZ: lerp(-320, 320, Math.random()),
+            appearDelay: lerp(0.15, 3.3, Math.random()),
+
+            // Orbit properties
+            angle: Math.random() * Math.PI * 2,
+            orbitalR,
+            tiltX,
+            tiltZ,
+            speed: clamp(speed, -2.0, 2.2),
+            verticalAmp: lerp(6, 38, Math.random()),
+            verticalFreq: lerp(1.0, 3.0, Math.random()),
+            spiralPhase: Math.random() * Math.PI * 2,
+
+            // Convergence circle target
+            circleAngle: (i / count) * Math.PI * 2,
+            circleJitter: lerp(-10, 10, Math.random()),
+
+            // Visuals
+            colorIdx,
+            size: Math.random() < 0.14 ? lerp(2.8, 5.2, Math.random()) : lerp(1.1, 2.7, Math.random()),
+            alpha: lerp(0.55, 1.0, Math.random()),
+            twinklePhase: Math.random() * Math.PI * 2,
+            twinkleSpeed: lerp(1.8, 4.8, Math.random()),
+            trail: []
+          });
+        }
+      }
+
+      function spawnTransformationBurst() {
+        burstParticles = [];
+        const count = isMobile ? 110 : 190;
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = lerp(70, Math.min(width, height) * 0.52, Math.pow(Math.random(), 0.72));
+          const cr = Math.random();
+          burstParticles.push({
+            x: 0,
+            y: 0,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed * lerp(0.75, 1.05, Math.random()),
+            life: 0,
+            maxLife: lerp(1.4, 3.6, Math.random()),
+            size: lerp(1.5, 4.8, Math.random()),
+            colorIdx: cr < 0.36 ? 0 : cr < 0.68 ? 1 : cr < 0.88 ? 2 : 3,
+            drag: lerp(0.955, 0.982, Math.random())
+          });
+        }
+        shockwaves = [
+          { r: 16, maxR: Math.min(width, height) * 0.56, alpha: 0.75, width: 2.2, life: 0, maxLife: 1.9 },
+          { r: 10, maxR: Math.min(width, height) * 0.4, alpha: 0.5, width: 1.2, life: 0, maxLife: 1.45 }
+        ];
+      }
+
+      function heartPoint(t, scale) {
+        // Parametric romantic heart curve
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        return { x: x * scale, y: y * scale };
+      }
+
+      function initHeartParticles() {
+        const count = isMobile ? 120 : 190;
+        heartParticles = [];
+        for (let i = 0; i < count; i++) {
+          const t = (i / count) * Math.PI * 2 + lerp(-0.025, 0.025, Math.random());
+          const angle = Math.random() * Math.PI * 2;
+          const farR = Math.min(width, height) * lerp(0.36, 0.62, Math.random());
+          const cr = Math.random();
+          heartParticles.push({
+            t,
+            jitterX: lerp(-5, 5, Math.random()),
+            jitterY: lerp(-5, 5, Math.random()),
+            startX: Math.cos(angle) * farR,
+            startY: Math.sin(angle) * farR,
+            size: Math.random() < 0.2 ? lerp(2.8, 4.4, Math.random()) : lerp(1.3, 2.6, Math.random()),
+            colorIdx: cr < 0.62 ? 0 : cr < 0.85 ? 1 : 3,
+            twinklePhase: Math.random() * Math.PI * 2,
+            twinkleSpeed: lerp(1.5, 4.2, Math.random()),
+            driftPhase: Math.random() * Math.PI * 2,
+            delay: Math.random() * 1.4,
+            tx: 0,
+            ty: 0
+          });
+        }
+        updateHeartTargets();
+      }
+
+      function updateHeartTargets() {
+        const scale = Math.min(width, height) * (isMobile ? 0.0165 : 0.0185);
+        for (const p of heartParticles) {
+          const pt = heartPoint(p.t, scale);
+          p.tx = pt.x + p.jitterX;
+          p.ty = pt.y + p.jitterY;
+        }
+      }
+
+      function initFloatingEmbers() {
+        const count = isMobile ? 36 : 64;
+        floatingEmbers = [];
+        for (let i = 0; i < count; i++) {
+          floatingEmbers.push({
+            x: (Math.random() - 0.5) * width * 0.9,
+            y: lerp(-height * 0.5, height * 0.5, Math.random()),
+            vy: lerp(-12, -32, Math.random()),
+            swayAmp: lerp(10, 32, Math.random()),
+            swayFreq: lerp(0.6, 1.5, Math.random()),
+            phase: Math.random() * Math.PI * 2,
+            size: lerp(1.0, 2.8, Math.random()),
+            alpha: lerp(0.25, 0.72, Math.random()),
+            colorIdx: Math.random() < 0.6 ? 0 : Math.random() < 0.88 ? 1 : 3
+          });
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         3D Engagement Ring Geometry & Realistic Shading Engine
+      --------------------------------------------------------------- */
+      const ringMesh = {
+        bandFaces: [],
+        prongFaces: [],
+        sideDiamonds: [],
+        diamondFaces: [],
+        diamondVertices: []
+      };
+
+      function buildRingGeometry() {
+        ringMesh.bandFaces = [];
+        ringMesh.prongFaces = [];
+        ringMesh.sideDiamonds = [];
+        ringMesh.diamondFaces = [];
+
+        // Ring coordinate system:
+        // Ring sits in the X-Y plane, hole along Z axis, diamond mounted at top (0, -R, 0)
+        // Wait — using Y negative = UP in screen space after projection makes intuition clean!
+        const R = 1.02;           // Inner-mid band radius
+        const uSegs = 64;         // Around the band
+        const vSegs = 16;         // Cross-section segments (comfort-fit rounded shank)
+
+        function bandPoint(u, v) {
+          // u in [0, 2pi], u = -PI/2 is top center (where diamond mounts)
+          const cosU = Math.cos(u);
+          const sinU = Math.sin(u);
+
+          // Subtle cathedral swell near the crown, gentle taper toward bottom
+          const topFactor = Math.pow(Math.max(0, -sinU), 3);
+          const rx = lerp(0.082, 0.102, 1 - topFactor * 0.25); // thickness radial
+          const rz = lerp(0.118, 0.082, topFactor * 0.52);     // width across finger
+
+          // Gently flatten inner side (comfort fit) & round outer profile
+          const cosV = Math.cos(v);
+          const sinV = Math.sin(v);
+          const profileR = cosV < 0 ? cosV * 0.76 : cosV * 1.06;
+
+          const rad = R + rx * profileR;
+          const x = cosU * rad;
+          const y = sinU * rad;
+          const z = rz * sinV;
+
+          // Approximate surface normal
+          const nx = cosU * profileR * rz;
+          const ny = sinU * profileR * rz;
+          const nz = sinV * rx;
+          return { p: [x, y, z], n: vecNormalize([nx, ny, nz]) };
+        }
+
+        // Build white-gold/platinum band quads
+        for (let i = 0; i < uSegs; i++) {
+          const u0 = (i / uSegs) * Math.PI * 2;
+          const u1 = ((i + 1) / uSegs) * Math.PI * 2;
+          for (let j = 0; j < vSegs; j++) {
+            const v0 = (j / vSegs) * Math.PI * 2;
+            const v1 = ((j + 1) / vSegs) * Math.PI * 2;
+            const a = bandPoint(u0, v0);
+            const b = bandPoint(u1, v0);
+            const c = bandPoint(u1, v1);
+            const d = bandPoint(u0, v1);
+            ringMesh.bandFaces.push({
+              verts: [a.p, b.p, c.p, d.p],
+              normal: vecNormalize([
+                (a.n[0] + b.n[0] + c.n[0] + d.n[0]) * 0.25,
+                (a.n[1] + b.n[1] + c.n[1] + d.n[1]) * 0.25,
+                (a.n[2] + b.n[2] + c.n[2] + d.n[2]) * 0.25
+              ]),
+              type: "metal",
+              isInner: Math.cos((v0 + v1) * 0.5) < -0.25
+            });
+          }
+        }
+
+        // Gallery basket ring underneath the diamond
+        const galY = -R - 0.165;
+        const galR = 0.235;
+        const galTube = 0.026;
+        const guSegs = 28;
+        const gvSegs = 8;
+        for (let i = 0; i < guSegs; i++) {
+          const u0 = (i / guSegs) * Math.PI * 2;
+          const u1 = ((i + 1) / guSegs) * Math.PI * 2;
+          for (let j = 0; j < gvSegs; j++) {
+            const v0 = (j / gvSegs) * Math.PI * 2;
+            const v1 = ((j + 1) / gvSegs) * Math.PI * 2;
+            const gp = (u, v) => {
+              const r = galR + galTube * Math.cos(v);
+              return {
+                p: [Math.cos(u) * r, galY + galTube * Math.sin(v), Math.sin(u) * r],
+                n: vecNormalize([Math.cos(u) * Math.cos(v), Math.sin(v), Math.sin(u) * Math.cos(v)])
+              };
+            };
+            const a = gp(u0, v0), b = gp(u1, v0), c = gp(u1, v1), d = gp(u0, v1);
+            ringMesh.prongFaces.push({
+              verts: [a.p, b.p, c.p, d.p],
+              normal: vecNormalize([
+                (a.n[0] + b.n[0] + c.n[0] + d.n[0]) * 0.25,
+                (a.n[1] + b.n[1] + c.n[1] + d.n[1]) * 0.25,
+                (a.n[2] + b.n[2] + c.n[2] + d.n[2]) * 0.25
+              ]),
+              type: "metal"
+            });
+          }
+        }
+
+        // Six-prong Tiffany-style sculpted platinum claws
+        const diamondBaseY = -R - 0.36; // Girdle center height
+        const girdleR = 0.43;
+        const prongCount = 6;
+        for (let pIdx = 0; pIdx < prongCount; pIdx++) {
+          const ang = (pIdx / prongCount) * Math.PI * 2 + Math.PI / 6;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const steps = 10;
+          const sides = 6;
+
+          const getProngCenter = (t) => {
+            // Smooth curve from top of band outward to cradle the diamond girdle & crown edge
+            const rr = lerp(0.11, girdleR + 0.015, Math.pow(t, 0.72));
+            const curveOut = Math.sin(t * Math.PI) * 0.04;
+            const radius = t > 0.85 ? rr - (t - 0.85) * 0.26 : rr + curveOut;
+            const yy = lerp(-R - 0.02, diamondBaseY - 0.135, t);
+            return [ca * radius, yy, sa * radius];
+          };
+
+          for (let s = 0; s < steps; s++) {
+            const t0 = s / steps;
+            const t1 = (s + 1) / steps;
+            const c0 = getProngCenter(t0);
+            const c1 = getProngCenter(t1);
+            const rad0 = lerp(0.038, 0.024, t0);
+            const rad1 = lerp(0.038, 0.024, t1);
+
+            const tangent = vecNormalize(vecSub(c1, c0));
+            const ref = [Math.abs(tangent[1]) < 0.9 ? 0 : 1, Math.abs(tangent[1]) < 0.9 ? 1 : 0, 0];
+            const b1 = vecNormalize(vecCross(tangent, ref));
+            const b2 = vecCross(tangent, b1);
+
+            for (let k = 0; k < sides; k++) {
+              const a0 = (k / sides) * Math.PI * 2;
+              const a1 = ((k + 1) / sides) * Math.PI * 2;
+              const n0 = vecAdd(vecScale(b1, Math.cos(a0)), vecScale(b2, Math.sin(a0)));
+              const n1 = vecAdd(vecScale(b1, Math.cos(a1)), vecScale(b2, Math.sin(a1)));
+              const vA = vecAdd(c0, vecScale(n0, rad0));
+              const vB = vecAdd(c0, vecScale(n1, rad0));
+              const vC = vecAdd(c1, vecScale(n1, rad1));
+              const vD = vecAdd(c1, vecScale(n0, rad1));
+              ringMesh.prongFaces.push({
+                verts: [vA, vB, vC, vD],
+                normal: vecNormalize(vecAdd(n0, n1)),
+                type: "prong"
+              });
+            }
+          }
+        }
+
+        // Pavé micro-diamonds nestled along both upper shoulders of the band
+        const pavePerSide = 6;
+        for (const side of [-1, 1]) {
+          for (let k = 1; k <= pavePerSide; k++) {
+            const u = -Math.PI / 2 + side * (0.29 + k * 0.145);
+            const rad = R + 0.095;
+            ringMesh.sideDiamonds.push({
+              pos: [Math.cos(u) * rad, Math.sin(u) * rad, 0],
+              size: lerp(0.044, 0.031, (k - 1) / pavePerSide),
+              phase: k * 1.1 + (side > 0 ? 0.5 : 2.3)
+            });
+          }
+        }
+
+        // Center Round Brilliant-Cut Diamond Geometry (Real-inspired facet proportions)
+        const tableY = diamondBaseY - 0.145;
+        const starY = diamondBaseY - 0.075;
+        const girdleTopY = diamondBaseY - 0.018;
+        const girdleBotY = diamondBaseY + 0.022;
+        const pavMidY = diamondBaseY + 0.24;
+        const culetY = diamondBaseY + 0.43;
+
+        const tableR = girdleR * 0.56;
+        const starR = girdleR * 0.78;
+        const pavMidR = girdleR * 0.36;
+
+        const N8 = 8;
+        const N16 = 16;
+
+        const tableRing = [];
+        const starRing = [];
+        const girdleTop = [];
+        const girdleBot = [];
+        const pavMid = [];
+
+        for (let i = 0; i < N8; i++) {
+          const a = (i / N8) * Math.PI * 2;
+          const aOff = a + Math.PI / N8;
+          tableRing.push([Math.cos(a) * tableR, tableY, Math.sin(a) * tableR]);
+          starRing.push([Math.cos(aOff) * starR, starY, Math.sin(aOff) * starR]);
+          pavMid.push([Math.cos(aOff) * pavMidR, pavMidY, Math.sin(aOff) * pavMidR]);
+        }
+        for (let i = 0; i < N16; i++) {
+          const a = (i / N16) * Math.PI * 2;
+          girdleTop.push([Math.cos(a) * girdleR, girdleTopY, Math.sin(a) * girdleR]);
+          girdleBot.push([Math.cos(a) * girdleR, girdleBotY, Math.sin(a) * girdleR]);
+        }
+        const culet = [0, culetY, 0];
+
+        const addFacet = (verts, facetClass, hueBias) => {
+          const v1 = vecSub(verts[1], verts[0]);
+          const v2 = vecSub(verts[2], verts[0]);
+          let normal = vecNormalize(vecCross(v1, v2));
+          // Ensure normal points outward from diamond center
+          const center = [0, diamondBaseY + 0.05, 0];
+          const mid = verts.reduce((acc, v) => [acc[0] + v[0], acc[1] + v[1], acc[2] + v[2]], [0, 0, 0])
+            .map((c) => c / verts.length);
+          if (vecDot(normal, vecSub(mid, center)) < 0) {
+            normal = vecScale(normal, -1);
+          }
+          ringMesh.diamondFaces.push({
+            verts,
+            normal,
+            facetClass,
+            hueBias
+          });
+        };
+
+        // Table octagon
+        addFacet(tableRing, "table", 0);
+
+        for (let i = 0; i < N8; i++) {
+          const next = (i + 1) % N8;
+          const prev = (i + N8 - 1) % N8;
+          const g0 = i * 2;
+          const g1 = (i * 2 + 1) % N16;
+          const g2 = (i * 2 + 2) % N16;
+
+          // Star facets
+          addFacet([tableRing[i], tableRing[next], starRing[i]], "star", i * 0.41);
+
+          // Bezel / Kite facets
+          addFacet([tableRing[i], starRing[i], girdleTop[g0]], "bezel", i * 0.77);
+          addFacet([tableRing[i], girdleTop[g0], starRing[prev]], "bezel", i * 0.77 + 0.35);
+
+          // Upper girdle facets
+          addFacet([starRing[i], girdleTop[g1], girdleTop[g0]], "upper", i * 0.92);
+          addFacet([starRing[i], girdleTop[g2], girdleTop[g1]], "upper", i * 0.92 + 0.5);
+
+          // Girdle band quads
+          addFacet([girdleTop[g0], girdleTop[g1], girdleBot[g1], girdleBot[g0]], "girdle", i * 0.3);
+          addFacet([girdleTop[g1], girdleTop[g2], girdleBot[g2], girdleBot[g1]], "girdle", i * 0.3 + 0.15);
+
+          // Pavilion main & lower girdle facets
+          addFacet([girdleBot[g0], girdleBot[g1], pavMid[i]], "pavilion", i * 0.63);
+          addFacet([girdleBot[g1], girdleBot[g2], pavMid[i]], "pavilion", i * 0.63 + 0.4);
+          addFacet([girdleBot[g0], pavMid[i], culet], "pavilion", i * 1.12);
+          addFacet([girdleBot[g2], culet, pavMid[i]], "pavilion", i * 1.12 + 0.6);
+        }
+      }
+
+      /* Draw a delicate 4-point luxury starburst glint */
+      function drawStarburst(x, y, radius, alpha, tint) {
+        if (alpha <= 0.01 || radius <= 1) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalCompositeOperation = "lighter";
+
+        // Soft core halo
+        const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 0.48);
+        coreGrad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+        coreGrad.addColorStop(0.32, tint ? tint.replace("ALPHA", (alpha * 0.55).toFixed(3)) : `rgba(248, 232, 188, ${(alpha * 0.55).toFixed(3)})`);
+        coreGrad.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp slender anamorphic spikes
+        const drawSpike = (len, thick, rot) => {
+          ctx.save();
+          ctx.rotate(rot);
+          const g = ctx.createLinearGradient(-len, 0, len, 0);
+          g.addColorStop(0, "rgba(255,255,255,0)");
+          g.addColorStop(0.38, `rgba(255, 248, 232, ${(alpha * 0.55).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(255, 255, 255, ${alpha.toFixed(3)})`);
+          g.addColorStop(0.62, `rgba(255, 248, 232, ${(alpha * 0.55).toFixed(3)})`);
+          g.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(-len, 0);
+          ctx.quadraticCurveTo(0, -thick, len, 0);
+          ctx.quadraticCurveTo(0, thick, -len, 0);
+          ctx.fill();
+          ctx.restore();
+        };
+
+        drawSpike(radius, radius * 0.055, 0);
+        drawSpike(radius * 0.82, radius * 0.05, Math.PI / 2);
+        drawSpike(radius * 0.42, radius * 0.028, Math.PI / 4);
+        drawSpike(radius * 0.42, radius * 0.028, -Math.PI / 4);
+
+        ctx.restore();
+      }
+
+      /* Render the 3D Engagement Ring */
+      function drawEngagementRing(elapsed, cx, cy, scaleFactor, opacity) {
+        if (opacity <= 0.005) return;
+
+        // Smooth luxurious rotation + subtle romantic tilt + pointer response
+        const rotSpeed = 0.42;
+        const yaw = elapsed * rotSpeed + 0.52 + pointer.x * 0.34;
+        const pitch = 0.28 + Math.sin(elapsed * 0.55) * 0.09 + pointer.y * 0.2;
+        const roll = -0.14 + Math.cos(elapsed * 0.42) * 0.05;
+
+        const fov = 5.4;
+        const camZ = 4.25;
+
+        const xform = (v) => {
+          let p = rotZ(v, roll);
+          p = rotX(p, pitch);
+          p = rotY(p, yaw);
+          return p;
+        };
+
+        const xformN = (n) => {
+          let p = rotZ(n, roll);
+          p = rotX(p, pitch);
+          p = rotY(p, yaw);
+          return vecNormalize(p);
+        };
+
+        const project = (p) => {
+          const z = camZ - p[2];
+          const s = (fov / Math.max(z, 0.8)) * scaleFactor;
+          return { x: cx + p[0] * s, y: cy + p[1] * s, z: p[2], s };
+        };
+
+        // Virtual studio lighting rig (platinum/diamond jewel photography lighting)
+        const keyLight = vecNormalize([-0.55, -0.72, 0.82]);
+        const rimLight = vecNormalize([0.75, -0.45, -0.5]);
+        const warmFill = vecNormalize([0.45, 0.65, 0.6]);
+        const viewDir = [0, 0, 1];
+
+        const drawQueue = [];
+
+        // Queue band & prong metal polygons
+        const metalLists = [ringMesh.bandFaces, ringMesh.prongFaces];
+        for (const list of metalLists) {
+          for (let i = 0; i < list.length; i++) {
+            const f = list[i];
+            const n = xformN(f.normal);
+            if (n[2] < -0.12) continue; // Soft backface cull
+
+            const tv = f.verts.map(xform);
+            const avgZ = (tv[0][2] + tv[1][2] + tv[2][2] + tv[3][2]) * 0.25;
+            const pv = tv.map(project);
+
+            // Metallic white-gold / platinum BRDF approximation
+            const ndlKey = Math.max(0, vecDot(n, keyLight));
+            const ndlRim = Math.max(0, vecDot(n, rimLight));
+            const ndlFill = Math.max(0, vecDot(n, warmFill));
+            const halfKey = vecNormalize(vecAdd(keyLight, viewDir));
+            const halfRim = vecNormalize(vecAdd(rimLight, viewDir));
+            const specKey = Math.pow(Math.max(0, vecDot(n, halfKey)), 36);
+            const specBroad = Math.pow(Math.max(0, vecDot(n, halfKey)), 8);
+            const specRim = Math.pow(Math.max(0, vecDot(n, halfRim)), 18);
+            const fresnel = Math.pow(1 - Math.max(0, n[2]), 2.6);
+
+            // Environment stripe reflection (gives realistic liquid platinum look)
+            const envBand = 0.5 + 0.5 * Math.sin(n[1] * 8.5 + n[0] * 3.8 + yaw * 0.7);
+            const envHighlight = Math.pow(envBand, 6) * 0.55;
+
+            const innerDim = f.isInner ? 0.62 : 1.0;
+
+            let r = (56 + ndlKey * 125 + ndlFill * 46 + specBroad * 62 + specKey * 240 + envHighlight * 165 + fresnel * 68) * innerDim;
+            let g = (60 + ndlKey * 130 + ndlFill * 42 + specBroad * 60 + specKey * 238 + envHighlight * 168 + fresnel * 72) * innerDim;
+            let b = (74 + ndlKey * 142 + ndlFill * 34 + specBroad * 58 + specKey * 232 + envHighlight * 182 + fresnel * 86) * innerDim;
+
+            // Subtle warm champagne & rose bounce
+            r += ndlRim * 38 + specRim * 95;
+            g += ndlRim * 28 + specRim * 80;
+            b += ndlRim * 32 + specRim * 88;
+
+            r = Math.min(255, Math.round(r));
+            g = Math.min(255, Math.round(g));
+            b = Math.min(255, Math.round(b));
+
+            drawQueue.push({
+              z: avgZ,
+              kind: "metal",
+              pv,
+              fill: `rgba(${r},${g},${b},${opacity.toFixed(3)})`,
+              stroke: f.type === "prong"
+                ? `rgba(${Math.min(255, r + 18)},${Math.min(255, g + 18)},${Math.min(255, b + 20)},${(opacity * 0.5).toFixed(3)})`
+                : `rgba(${r},${g},${b},${(opacity * 0.35).toFixed(3)})`
+            });
+          }
+        }
+
+        // Queue diamond facets with chromatic dispersion (fire!)
+        const glints = [];
+        for (let i = 0; i < ringMesh.diamondFaces.length; i++) {
+          const f = ringMesh.diamondFaces[i];
+          const n = xformN(f.normal);
+          // Render back pavilion facets too for authentic transparent diamond refraction depth
+          const isFront = n[2] >= -0.05;
+          const tv = f.verts.map(xform);
+          let avgZ = 0;
+          for (let k = 0; k < tv.length; k++) avgZ += tv[k][2];
+          avgZ /= tv.length;
+          const pv = tv.map(project);
+
+          const ndl = Math.abs(vecDot(n, keyLight));
+          const halfKey = vecNormalize(vecAdd(keyLight, viewDir));
+          const spec = Math.pow(Math.abs(vecDot(n, halfKey)), isFront ? 22 : 10);
+          const halfWarm = vecNormalize(vecAdd(warmFill, viewDir));
+          const specWarm = Math.pow(Math.abs(vecDot(n, halfWarm)), 14);
+          const fresnel = Math.pow(1 - Math.abs(n[2]), 2.0);
+
+          // Chromatic fire shimmer as facets rotate
+          const fireWave = Math.sin(yaw * 3.8 + f.hueBias * 5.2 + pitch * 4.5);
+          const fireStrength = Math.pow(Math.max(0, fireWave), 3) * (isFront ? 1.0 : 0.65);
+
+          let r, g, b;
+          if (f.facetClass === "table") {
+            r = 215 + spec * 40 + fireStrength * 30;
+            g = 228 + spec * 27 + fireStrength * 18;
+            b = 248 + spec * 7;
+          } else {
+            const base = isFront ? 128 + ndl * 95 : 88 + ndl * 82;
+            r = base + spec * 135 + specWarm * 42 + fireStrength * 78 + fresnel * 35;
+            g = base + 12 + spec * 138 + specWarm * 26 + Math.sin(f.hueBias * 4 + yaw * 3) * 32 * fireStrength + fresnel * 42;
+            b = base + 28 + spec * 145 + (1 - fireStrength) * 28 + fresnel * 58;
+          }
+
+          // Prismatic rose/cyan flash bursts
+          if (f.hueBias % 1.0 > 0.66 && fireStrength > 0.4) {
+            r += 48 * fireStrength;
+            b += 64 * fireStrength;
+          } else if (f.hueBias % 1.0 < 0.3 && fireStrength > 0.45) {
+            g += 46 * fireStrength;
+            b += 72 * fireStrength;
+          }
+
+          r = clamp(Math.round(r), 0, 255);
+          g = clamp(Math.round(g), 0, 255);
+          b = clamp(Math.round(b), 0, 255);
+
+          const alpha = opacity * (isFront ? (f.facetClass === "table" ? 0.86 : 0.92) : 0.62);
+
+          drawQueue.push({
+            z: avgZ + (isFront ? 0.03 : -0.04),
+            kind: "diamond",
+            pv,
+            fill: `rgba(${r},${g},${b},${alpha.toFixed(3)})`,
+            stroke: `rgba(255,255,255,${(opacity * (isFront ? 0.62 : 0.28)).toFixed(3)})`
+          });
+
+          // Collect bright front facet centers for crisp starburst sparkles
+          if (isFront && spec > 0.62) {
+            let mx = 0, my = 0;
+            for (let k = 0; k < pv.length; k++) { mx += pv[k].x; my += pv[k].y; }
+            mx /= pv.length;
+            my /= pv.length;
+            glints.push({
+              x: mx,
+              y: my,
+              intensity: clamp((spec - 0.55) * 2.2, 0.25, 1.0),
+              fire: fireStrength
+            });
+          }
+        }
+
+        // Queue pavé side diamonds
+        for (const sd of ringMesh.sideDiamonds) {
+          const p = xform(sd.pos);
+          const pr = project(p);
+          const twinkle = 0.5 + 0.5 * Math.sin(elapsed * 4.5 + sd.phase + yaw * 3.0);
+          drawQueue.push({
+            z: p[2] + 0.02,
+            kind: "pave",
+            x: pr.x,
+            y: pr.y,
+            r: sd.size * pr.s,
+            twinkle
+          });
+        }
+
+        // Painter's algorithm sort (back to front)
+        drawQueue.sort((a, b) => a.z - b.z);
+
+        // Soft glowing shadow / reflection ellipse underneath the ring
+        const bottomCenter = project(xform([0, 1.18, 0]));
+        ctx.save();
+        ctx.globalAlpha = opacity * 0.48;
+        const glowFloor = ctx.createRadialGradient(
+          cx, bottomCenter.y + scaleFactor * 0.22, 4,
+          cx, bottomCenter.y + scaleFactor * 0.22, scaleFactor * 1.35
+        );
+        glowFloor.addColorStop(0, "rgba(245, 211, 128, 0.34)");
+        glowFloor.addColorStop(0.45, "rgba(242, 188, 203, 0.14)");
+        glowFloor.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = glowFloor;
+        ctx.beginPath();
+        ctx.ellipse(cx, bottomCenter.y + scaleFactor * 0.22, scaleFactor * 1.35, scaleFactor * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle luminous aura behind the main diamond
+        const crownPos = project(xform([0, -1.38, 0]));
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = opacity * (0.58 + 0.16 * Math.sin(elapsed * 2.2));
+        const aura = ctx.createRadialGradient(crownPos.x, crownPos.y, 2, crownPos.x, crownPos.y, scaleFactor * 0.92);
+        aura.addColorStop(0, "rgba(255, 255, 255, 0.72)");
+        aura.addColorStop(0.28, "rgba(220, 236, 255, 0.28)");
+        aura.addColorStop(0.58, "rgba(245, 211, 128, 0.12)");
+        aura.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(crownPos.x, crownPos.y, scaleFactor * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Render sorted polygons & pavé stones
+        for (let i = 0; i < drawQueue.length; i++) {
+          const item = drawQueue[i];
+          if (item.kind === "pave") {
+            if (item.z < -0.5) continue;
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const sz = Math.max(1.8, item.r * (1.25 + item.twinkle * 0.85));
+            const spr = glowSprites[item.twinkle > 0.68 ? 2 : 4];
+            ctx.globalAlpha = opacity * (0.45 + item.twinkle * 0.55);
+            ctx.drawImage(spr, item.x - sz, item.y - sz, sz * 2, sz * 2);
+            if (item.twinkle > 0.86) {
+              drawStarburst(item.x, item.y, sz * 2.2, opacity * (item.twinkle - 0.5) * 1.4, null);
+            }
+            ctx.restore();
+            continue;
+          }
+
+          const pv = item.pv;
+          ctx.beginPath();
+          ctx.moveTo(pv[0].x, pv[0].y);
+          for (let k = 1; k < pv.length; k++) ctx.lineTo(pv[k].x, pv[k].y);
+          ctx.closePath();
+          ctx.fillStyle = item.fill;
+          ctx.fill();
+          ctx.lineWidth = item.kind === "diamond" ? 0.65 : 0.45;
+          ctx.strokeStyle = item.stroke;
+          ctx.stroke();
+        }
+
+        // Draw crisp diamond specular flashes (keep top 3 brightest + 1 gentle pulsing crown gleam)
+        glints.sort((a, b) => b.intensity - a.intensity);
+        const maxGlints = Math.min(glints.length, 3);
+        for (let i = 0; i < maxGlints; i++) {
+          const g = glints[i];
+          const tint = g.fire > 0.55
+            ? "rgba(210, 238, 255, ALPHA)"
+            : "rgba(255, 240, 200, ALPHA)";
+          drawStarburst(
+            g.x,
+            g.y,
+            scaleFactor * (0.28 + g.intensity * 0.28),
+            opacity * g.intensity * 0.92,
+            tint
+          );
+        }
+
+        // Signature romantic crown gleam cycling across the diamond table
+        const pulse = Math.pow(0.5 + 0.5 * Math.sin(elapsed * 2.6), 4);
+        if (pulse > 0.12) {
+          const tableGleam = project(xform([
+            Math.sin(elapsed * 1.1) * 0.18,
+            -1.46,
+            Math.cos(elapsed * 1.1) * 0.18
+          ]));
+          drawStarburst(
+            tableGleam.x,
+            tableGleam.y,
+            scaleFactor * lerp(0.32, 0.72, pulse),
+            opacity * pulse * 0.95,
+            "rgba(255, 248, 224, ALPHA)"
+          );
+        }
+      }
+
+      /* ---------------------------------------------------------------
+         Web Audio API — Romantic Piano/Harp & Warm String Pad Engine
+         Zero external audio files; strictly started by user toggle.
+      --------------------------------------------------------------- */
+      const MusicEngine = {
+        ctx: null,
+        master: null,
+        reverb: null,
+        playing: false,
+        timer: null,
+        chordIdx: 0,
+        stepIdx: 0,
+
+        // Romantic progression in F Major: Fmaj9 -> Dm9 -> Bbmaj7 -> C6add9
+        chords: [
+          { pad: [174.61, 220.00, 261.63, 329.63], arp: [349.23, 440.00, 523.25, 659.25, 783.99, 659.25, 523.25, 440.00] },
+          { pad: [146.83, 220.00, 261.63, 329.63], arp: [293.66, 349.23, 440.00, 523.25, 659.25, 523.25, 440.00, 349.23] },
+          { pad: [116.54, 174.61, 220.00, 293.66], arp: [233.08, 349.23, 440.00, 587.33, 698.46, 587.33, 440.00, 349.23] },
+          { pad: [130.81, 196.00, 261.63, 329.63], arp: [261.63, 329.63, 392.00, 523.25, 587.33, 659.25, 523.25, 392.00] }
+        ],
+
+        init() {
+          if (this.ctx) return;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.0;
+
+          // Generate silky concert-hall impulse response reverb
+          const rate = this.ctx.sampleRate;
+          const len = Math.floor(rate * 3.2);
+          const buf = this.ctx.createBuffer(2, len, rate);
+          for (let ch = 0; ch < 2; ch++) {
+            const data = buf.getChannelData(ch);
+            for (let i = 0; i < len; i++) {
+              const decay = Math.pow(1 - i / len, 2.7);
+              data[i] = (Math.random() * 2 - 1) * decay * 0.45;
+            }
+          }
+          this.reverb = this.ctx.createConvolver();
+          this.reverb.buffer = buf;
+
+          const wetGain = this.ctx.createGain();
+          wetGain.gain.value = 0.52;
+          const dryGain = this.ctx.createGain();
+          dryGain.gain.value = 0.62;
+
+          this.master.connect(dryGain);
+          this.master.connect(this.reverb);
+          this.reverb.connect(wetGain);
+          dryGain.connect(this.ctx.destination);
+          wetGain.connect(this.ctx.destination);
+        },
+
+        playPadChord(freqs, dur) {
+          if (!this.ctx || !this.playing) return;
+          const now = this.ctx.currentTime;
+          freqs.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            const filter = this.ctx.createBiquadFilter();
+
+            osc.type = i % 2 === 0 ? "sine" : "triangle";
+            osc.frequency.setValueAtTime(f, now);
+            osc.detune.setValueAtTime((i - 1.5) * 4.5, now);
+
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(680, now);
+            filter.frequency.linearRampToValueAtTime(1020, now + dur * 0.45);
+            filter.frequency.linearRampToValueAtTime(540, now + dur);
+
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.048 / freqs.length * 1.4, now + 1.4);
+            g.gain.setValueAtTime(0.045 / freqs.length * 1.4, now + dur - 1.6);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.4);
+
+            osc.connect(filter);
+            filter.connect(g);
+            g.connect(this.master);
+
+            osc.start(now);
+            osc.stop(now + dur + 0.5);
+          });
+        },
+
+        playNote(freq, vel, dur) {
+          if (!this.ctx || !this.playing) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const overtone = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          const og = this.ctx.createGain();
+
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now);
+
+          overtone.type = "triangle";
+          overtone.frequency.setValueAtTime(freq * 2, now);
+
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vel, now + 0.032);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          og.gain.setValueAtTime(0.0001, now);
+          og.gain.linearRampToValueAtTime(vel * 0.16, now + 0.02);
+          og.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.45);
+
+          osc.connect(g);
+          overtone.connect(og);
+          og.connect(g);
+          g.connect(this.master);
+
+          osc.start(now);
+          overtone.start(now);
+          osc.stop(now + dur + 0.1);
+          overtone.stop(now + dur + 0.1);
+        },
+
+        start() {
+          this.init();
+          if (!this.ctx) return;
+          if (this.ctx.state === "suspended") {
+            this.ctx.resume();
+          }
+          this.playing = true;
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setValueAtTime(Math.max(0.001, this.master.gain.value), now);
+          this.master.gain.linearRampToValueAtTime(0.75, now + 1.1);
+
+          if (this.timer) clearInterval(this.timer);
+          this.tick();
+          this.timer = setInterval(() => this.tick(), 620);
+        },
+
+        tick() {
+          if (!this.playing) return;
+          const chord = this.chords[this.chordIdx];
+          if (this.stepIdx === 0) {
+            this.playPadChord(chord.pad, 5.2);
+          }
+          const freq = chord.arp[this.stepIdx];
+          const accent = this.stepIdx === 0 || this.stepIdx === 4 ? 0.085 : 0.056;
+          this.playNote(freq, accent, 2.8);
+
+          // Occasional delicate celesta high sparkle
+          if (this.stepIdx === 3 || (this.stepIdx === 6 && this.chordIdx % 2 === 0)) {
+            setTimeout(() => {
+              if (this.playing) this.playNote(freq * 2, 0.022, 2.2);
+            }, 260);
+          }
+
+          this.stepIdx++;
+          if (this.stepIdx >= chord.arp.length) {
+            this.stepIdx = 0;
+            this.chordIdx = (this.chordIdx + 1) % this.chords.length;
+          }
+        },
+
+        stop() {
+          this.playing = false;
+          if (this.timer) {
+            clearInterval(this.timer);
+            this.timer = null;
+          }
+          if (this.ctx && this.master) {
+            const now = this.ctx.currentTime;
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setValueAtTime(Math.max(0.001, this.master.gain.value), now);
+            this.master.gain.linearRampToValueAtTime(0.0001, now + 0.65);
+          }
+        }
+      };
+
+      soundBtn.addEventListener("click", () => {
+        if (MusicEngine.playing) {
+          MusicEngine.stop();
+          soundBtn.setAttribute("aria-pressed", "false");
+          soundBtn.setAttribute("data-label", "Music Off");
+          soundBtn.classList.remove("active", "playing");
+          soundIconOff.style.display = "block";
+          soundIconOn.style.display = "none";
+        } else {
+          MusicEngine.start();
+          soundBtn.setAttribute("aria-pressed", "true");
+          soundBtn.setAttribute("data-label", "Music On");
+          soundBtn.classList.add("active", "playing");
+          soundIconOff.style.display = "none";
+          soundIconOn.style.display = "block";
+        }
+      });
+
+      /* ---------------------------------------------------------------
+         Main Animation Loop
+      --------------------------------------------------------------- */
+      let startTime = 0;
+      let lastFrameTime = 0;
+      let rafId = null;
+
+      function restartAnimation() {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        burstFired = false;
+        burstParticles = [];
+        shockwaves = [];
+        resetTypography();
+        initOrbitParticles();
+        initHeartParticles();
+        initFloatingEmbers();
+        startTime = performance.now();
+        lastFrameTime = startTime;
+        rafId = requestAnimationFrame(render);
+      }
+
+      replayBtn.addEventListener("click", restartAnimation);
+
+      function render(now) {
+        const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+        lastFrameTime = now;
+        const elapsed = (now - startTime) / 1000;
+
+        // Smooth interactive pointer easing
+        pointer.x = lerp(pointer.x, pointer.tx, 0.05);
+        pointer.y = lerp(pointer.y, pointer.ty, 0.05);
+
+        // Progress bar
+        const pct = clamp((elapsed / T.TOTAL_BAR) * 100, 0, 100);
+        progressFill.style.width = pct.toFixed(2) + "%";
+        if (elapsed > T.TOTAL_BAR + 1.2) {
+          progressTrack.classList.add("done");
+        }
+
+        // Compute dynamic center coordinates
+        const baseCX = width * 0.5 + pointer.x * 12;
+        const liftProgress = smoothstep(T.HEART_START - 0.5, T.TEXT_MAIN_START + 1.2, elapsed);
+        const heroOffset = isMobile ? height * 0.095 : height * 0.09;
+        const baseCY = height * 0.48 - liftProgress * heroOffset + pointer.y * 9;
+
+        // Clear frame cleanly with deep midnight backdrop
+        ctx.clearRect(0, 0, width, height);
+
+        /* -- Ambient Bloom Intensity -- */
+        const bloomIn = smoothstep(0.6, 5.5, elapsed) * 0.55;
+        const bloomOrbit = smoothstep(4.2, 11.0, elapsed) * 0.3;
+        const bloomConverge = smoothstep(11.0, 14.0, elapsed) * 0.52;
+        const bloomSettle = 1 - smoothstep(14.6, 17.5, elapsed) * 0.42;
+        ambientBloom.style.opacity = clamp((bloomIn + bloomOrbit + bloomConverge) * bloomSettle, 0, 0.95).toFixed(3);
+        ambientBloom.style.top = (48 - liftProgress * 8).toFixed(2) + "%";
+
+        /* -- Background Twinkling Stars (always visible from Scene 1 onward) -- */
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < bgStars.length; i++) {
+          const s = bgStars[i];
+          const appear = smoothstep(s.delay, s.delay + 1.8, elapsed);
+          if (appear <= 0.01) continue;
+
+          s.x += s.driftX;
+          s.y += s.driftY;
+          if (s.x < -10) s.x = width + 10;
+          if (s.x > width + 10) s.x = -10;
+          if (s.y < -10) s.y = height + 10;
+
+          const tw = 0.48 + 0.52 * Math.sin(elapsed * s.twinkleSpeed + s.twinklePhase);
+          const alpha = appear * (0.28 + 0.62 * tw);
+          const drawSize = s.size * (2.6 + tw * 1.4);
+
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(
+            glowSprites[s.colorIdx],
+            s.x - drawSize,
+            s.y - drawSize,
+            drawSize * 2,
+            drawSize * 2
+          );
+
+          if (s.flare && tw > 0.72) {
+            drawStarburst(s.x, s.y, s.size * 5.2, alpha * 0.55, null);
+          }
+        }
+        ctx.restore();
+
+        /* -- Orbit, Spiral & Transformation Particles (Scenes 1–3) -- */
+        const orbitBlend = smoothstep(2.4, 7.6, elapsed);
+        const convergeBlend = easeInOutCubic(clamp((elapsed - T.SCENE2_END) / (T.FLASH_PEAK - T.SCENE2_END), 0, 1));
+        const circleForm = smoothstep(T.SCENE2_END + 1.0, T.FLASH_PEAK - 0.15, elapsed);
+        const orbitFadeOut = 1 - smoothstep(T.FLASH_PEAK + 0.15, T.SCENE3_END + 0.9, elapsed);
+
+        // Luminous sacred spiral rings during Scene 2 & 3
+        if (orbitFadeOut > 0.02 && elapsed > 3.8) {
+          const ringAlpha = smoothstep(3.8, 7.5, elapsed) * orbitFadeOut;
+          const rScale = lerp(1.0, 0.42, convergeBlend);
+          const maxR = Math.min(width, height) * 0.42 * rScale;
+
+          ctx.save();
+          ctx.translate(baseCX, baseCY);
+          ctx.globalCompositeOperation = "lighter";
+
+          for (let k = 0; k < 2; k++) {
+            ctx.save();
+            ctx.rotate(elapsed * (k === 0 ? 0.18 : -0.14) + k * 0.7);
+            ctx.scale(1, 0.38 + k * 0.16);
+            ctx.strokeStyle = k === 0
+              ? `rgba(245, 211, 128, ${(ringAlpha * 0.22).toFixed(3)})`
+              : `rgba(242, 188, 203, ${(ringAlpha * 0.16).toFixed(3)})`;
+            ctx.lineWidth = k === 0 ? 1.6 : 1.0;
+            ctx.beginPath();
+            ctx.arc(0, 0, maxR * (0.72 + k * 0.24), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Central glowing orb forming just before flash
+          if (convergeBlend > 0.08) {
+            const coreR = lerp(18, Math.min(width, height) * 0.22, Math.pow(convergeBlend, 1.5));
+            const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+            coreGrad.addColorStop(0, `rgba(255, 255, 255, ${(ringAlpha * convergeBlend * 0.92).toFixed(3)})`);
+            coreGrad.addColorStop(0.32, `rgba(248, 224, 165, ${(ringAlpha * convergeBlend * 0.48).toFixed(3)})`);
+            coreGrad.addColorStop(0.68, `rgba(242, 188, 203, ${(ringAlpha * convergeBlend * 0.16).toFixed(3)})`);
+            coreGrad.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = coreGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+
+        // Draw orbiting particles with smooth comet trails
+        if (orbitFadeOut > 0.01) {
+          const targetCircleR = Math.min(width, height) * (isMobile ? 0.22 : 0.2);
+
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+
+          for (let i = 0; i < orbitParticles.length; i++) {
+            const p = orbitParticles[i];
+            const appear = smoothstep(p.appearDelay, p.appearDelay + 1.5, elapsed);
+            if (appear <= 0.01) continue;
+
+            // Accelerate gently as particles spiral toward center in Scene 3
+            const speedBoost = 1 + orbitBlend * 0.55 + convergeBlend * 2.15;
+            p.angle += p.speed * dt * speedBoost;
+
+            // Scene 1 drifting position
+            const driftX = p.startX * (1 - orbitBlend * 0.05) + Math.sin(elapsed * 0.4 + p.spiralPhase) * 18;
+            const driftY = p.startY * (1 - orbitBlend * 0.05) + Math.cos(elapsed * 0.35 + p.spiralPhase) * 18;
+            const driftZ = p.startZ;
+
+            // Scene 2 3D orbital position
+            const curR = lerp(p.orbitalR, targetCircleR + p.circleJitter, circleForm);
+            let ox = Math.cos(p.angle) * curR;
+            let oy = Math.sin(p.angle * p.verticalFreq + p.spiralPhase) * p.verticalAmp * (1 - circleForm * 0.85);
+            let oz = Math.sin(p.angle) * curR;
+
+            const tiltMix = 1 - circleForm * 0.82;
+            const op = rotZ(rotX([ox, oy, oz], p.tiltX * tiltMix), p.tiltZ * tiltMix);
+
+            // Blend Scene 1 -> Scene 2 -> Scene 3 circle
+            let px = lerp(driftX, op[0], orbitBlend);
+            let py = lerp(driftY, op[1], orbitBlend);
+            let pz = lerp(driftZ, op[2], orbitBlend);
+
+            // Pull tightly into the luminous circular ring before the flash
+            if (circleForm > 0.01) {
+              const ca = p.circleAngle + elapsed * 1.45;
+              const cr = targetCircleR + p.circleJitter * (1 - convergeBlend * 0.5);
+              px = lerp(px, Math.cos(ca) * cr, circleForm * 0.72);
+              py = lerp(py, Math.sin(ca) * cr, circleForm * 0.72);
+            }
+
+            // Perspective projection
+            const depth = 620 / Math.max(620 - pz, 160);
+            const sx = baseCX + px * depth;
+            const sy = baseCY + py * depth;
+
+            // Save trail point
+            p.trail.push({ x: sx, y: sy });
+            const maxTrail = isMobile ? 6 : 9;
+            if (p.trail.length > maxTrail) p.trail.shift();
+
+            const tw = 0.7 + 0.3 * Math.sin(elapsed * p.twinkleSpeed + p.twinklePhase);
+            const alpha = appear * orbitFadeOut * p.alpha * tw * clamp(depth * 0.85, 0.35, 1.15);
+
+            // Draw subtle glowing ribbon trail during orbit & convergence
+            if (orbitBlend > 0.12 && p.trail.length > 2) {
+              const col = PALETTE[p.colorIdx];
+              ctx.beginPath();
+              ctx.moveTo(p.trail[0].x, p.trail[0].y);
+              for (let t = 1; t < p.trail.length; t++) {
+                ctx.lineTo(p.trail[t].x, p.trail[t].y);
+              }
+              ctx.strokeStyle = `rgba(${col.r},${col.g},${col.b},${(alpha * 0.36 * orbitBlend).toFixed(3)})`;
+              ctx.lineWidth = Math.max(0.7, p.size * depth * 0.45);
+              ctx.lineCap = "round";
+              ctx.stroke();
+            }
+
+            // Draw glowing particle core
+            const r = p.size * depth * (2.6 + convergeBlend * 0.8);
+            ctx.globalAlpha = clamp(alpha, 0, 1);
+            ctx.drawImage(glowSprites[p.colorIdx], sx - r, sy - r, r * 2, r * 2);
+          }
+
+          ctx.restore();
+        }
+
+        /* -- Transformation Flash & Expanding Shockwaves (Scene 3 peak) -- */
+        if (elapsed >= T.FLASH_PEAK - 0.15 && !burstFired) {
+          burstFired = true;
+          spawnTransformationBurst();
+        }
+
+        let flashAlpha = 0;
+        if (elapsed >= T.FLASH_PEAK - 0.35 && elapsed <= T.FLASH_PEAK + 1.4) {
+          if (elapsed < T.FLASH_PEAK) {
+            flashAlpha = easeInQuad((elapsed - (T.FLASH_PEAK - 0.35)) / 0.35) * 0.72;
+          } else {
+            flashAlpha = (1 - easeOutQuart((elapsed - T.FLASH_PEAK) / 1.4)) * 0.72;
+          }
+        }
+        flashOverlay.style.opacity = flashAlpha.toFixed(3);
+
+        // Shockwave rings
+        if (shockwaves.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.life += dt;
+            if (sw.life >= sw.maxLife) {
+              shockwaves.splice(i, 1);
+              continue;
+            }
+            const t = sw.life / sw.maxLife;
+            const r = lerp(16, sw.maxR, easeOutCubic(t));
+            const a = sw.alpha * (1 - easeOutCubic(t));
+            ctx.strokeStyle = `rgba(255, 240, 206, ${a.toFixed(3)})`;
+            ctx.lineWidth = sw.width * (1 - t * 0.65);
+            ctx.beginPath();
+            ctx.arc(baseCX, baseCY, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Transformation burst sparkles
+        if (burstParticles.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = burstParticles.length - 1; i >= 0; i--) {
+            const bp = burstParticles[i];
+            bp.life += dt;
+            if (bp.life >= bp.maxLife) {
+              burstParticles.splice(i, 1);
+              continue;
+            }
+            bp.vx *= bp.drag;
+            bp.vy *= bp.drag;
+            bp.x += bp.vx * dt;
+            bp.y += bp.vy * dt;
+            const a = Math.pow(1 - bp.life / bp.maxLife, 1.4);
+            const r = bp.size * (2.5 + a);
+            ctx.globalAlpha = a * 0.9;
+            ctx.drawImage(
+              glowSprites[bp.colorIdx],
+              baseCX + bp.x - r,
+              baseCY + bp.y - r,
+              r * 2,
+              r * 2
+            );
+          }
+          ctx.restore();
+        }
+
+        /* -- Golden Particle Heart (Scene 5) -- */
+        if (elapsed >= T.HEART_START) {
+          const heartAge = elapsed - T.HEART_START;
+          const heartBeat = 1 + Math.sin(heartAge * 2.15) * 0.025 + Math.pow(Math.max(0, Math.sin(heartAge * 2.15)), 6) * 0.018;
+
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = 0; i < heartParticles.length; i++) {
+            const hp = heartParticles[i];
+            const prog = easeOutCubic(clamp((heartAge - hp.delay * 0.7) / 2.8, 0, 1));
+            if (prog <= 0.005) continue;
+
+            const drift = Math.sin(elapsed * 1.4 + hp.driftPhase) * 2.8;
+            const x = baseCX + lerp(hp.startX, hp.tx * heartBeat, prog) + drift * prog;
+            const y = baseCY + lerp(hp.startY, hp.ty * heartBeat, prog) - Math.cos(elapsed * 1.1 + hp.driftPhase) * 2.2 * prog;
+
+            const tw = 0.55 + 0.45 * Math.sin(elapsed * hp.twinkleSpeed + hp.twinklePhase);
+            const alpha = prog * (0.42 + tw * 0.48);
+            const r = hp.size * (2.3 + tw * 0.85);
+
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(glowSprites[hp.colorIdx], x - r, y - r, r * 2, r * 2);
+          }
+          ctx.restore();
+        }
+
+        /* -- Floating Champagne & Gold Embers (Scene 4 & 5) -- */
+        if (elapsed >= T.RING_REVEAL) {
+          const emberIn = smoothstep(T.RING_REVEAL, T.RING_REVEAL + 3.0, elapsed);
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (let i = 0; i < floatingEmbers.length; i++) {
+            const e = floatingEmbers[i];
+            e.y += e.vy * dt;
+            if (e.y < -height * 0.58) {
+              e.y = height * 0.58;
+              e.x = (Math.random() - 0.5) * width * 0.92;
+            }
+            const sx = width * 0.5 + e.x + Math.sin(elapsed * e.swayFreq + e.phase) * e.swayAmp;
+            const sy = height * 0.5 + e.y;
+            const r = e.size * 2.5;
+            ctx.globalAlpha = emberIn * e.alpha * (0.6 + 0.4 * Math.sin(elapsed * 2 + e.phase));
+            ctx.drawImage(glowSprites[e.colorIdx], sx - r, sy - r, r * 2, r * 2);
+          }
+          ctx.restore();
+        }
+
+        /* -- The Luxury 3D Engagement Ring (Scenes 4 & 5) -- */
+        if (elapsed >= T.RING_REVEAL) {
+          const revealT = clamp((elapsed - T.RING_REVEAL) / 2.2, 0, 1);
+          const dollyT = easeOutCubic(clamp((elapsed - T.RING_REVEAL) / 6.2, 0, 1));
+          const settleScale = 1 - smoothstep(T.HEART_START - 0.5, T.TEXT_MAIN_START + 1.2, elapsed) * 0.14;
+
+          const baseScale = Math.min(width, height) * (isMobile ? 0.19 : 0.175);
+          const ringScale = baseScale * lerp(0.46, 1.16, dollyT) * settleScale;
+          const ringOpacity = easeOutCubic(revealT);
+          const ringFloatY = Math.sin(elapsed * 1.15) * (isMobile ? 5 : 7);
+
+          drawEngagementRing(elapsed, baseCX, baseCY + ringFloatY, ringScale, ringOpacity);
+        }
+
+        /* -- Trigger Romantic Proposal Typography (Scene 5) -- */
+        if (elapsed >= T.TEXT_MAIN_START - 0.45 && !ornamentTriggered) {
+          ornamentTriggered = true;
+          ornament.classList.add("visible");
+        }
+        if (elapsed >= T.TEXT_MAIN_START) {
+          triggerMainText();
+        }
+        if (elapsed >= T.TEXT_SUB_START) {
+          triggerSubText();
+        }
+
+        rafId = requestAnimationFrame(render);
+      }
+
+      /* ---------------------------------------------------------------
+         Bootstrap
+      --------------------------------------------------------------- */
+      buildRingGeometry();
+      buildTypography();
+      resize();
+      restartAnimation();
+    })();
+  </script>
+</body>
+</html>
